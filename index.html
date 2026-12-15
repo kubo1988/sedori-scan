@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>せどりスキャン</title>
+<style>
+:root{--or:#f2b84b;--bg:#fdf3e6;--ink:#2a1d10;--new:#3a12e0;--newbg:#bcd7f5;--used:#b8282e;--usedbg:#f1dbe3;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{background:var(--or);color:#fff;text-align:center;font-weight:700;font-size:20px;padding:calc(env(safe-area-inset-top) + 14px) 60px 14px;position:relative}
+header button{position:absolute;right:12px;bottom:8px;background:#fde68a;border:0;border-radius:22px;padding:8px 14px;font-weight:700;color:var(--ink)}
+main{max-width:720px;margin:0 auto;padding:12px}
+.bar{display:flex;gap:8px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.bar input{flex:1;font-size:16px;padding:12px 16px;border-radius:24px;border:1px solid #d8c8b0}
+button{font:inherit;cursor:pointer}
+.scan{background:var(--ink);color:#fff;border:0;border-radius:24px;padding:0 18px;font-weight:700;min-height:48px}
+#cam{display:none;position:fixed;inset:0;background:#000;z-index:20;flex-direction:column}
+#cam.on{display:flex}
+#cam video{flex:1;width:100%;object-fit:cover}
+#cam .ln{position:absolute;left:10%;right:10%;top:50%;height:2px;background:#f33;box-shadow:0 0 8px #f33}
+#cam .ctl{display:flex;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#000}
+#cam .ctl button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700}
+#cam .msg{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:0;right:0;text-align:center;color:#fff;font-size:15px}
+.item{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0001}
+.top{display:grid;grid-template-columns:84px 1fr;gap:10px}
+.top img{width:84px;height:84px;object-fit:contain;background:#fff}
+.ttl{font-size:15px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:13px;color:#6b5a48;margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.tag{background:#e7a3a3;color:#fff;border-radius:6px;padding:0 8px;font-size:12px}
+.cat{background:#1f3c6b;color:#fff;border-radius:6px;padding:0 8px;font-size:12px}
+.spd{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.spd b{background:#e0623a;color:#fff;border-radius:10px;padding:2px 10px;font-size:18px}
+.spd i{display:flex;gap:2px;align-items:flex-end;height:22px}
+.spd i span{width:5px;background:#ddd}.spd i span.f{background:#e0623a}
+.px{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.px div{border-radius:8px;overflow:hidden;font-size:14px}
+.px h4{margin:0;padding:4px 8px;color:#fff;display:flex;justify-content:space-between;font-size:14px}
+.px .n{background:var(--newbg)}.px .n h4{background:var(--new)}
+.px .u{background:var(--usedbg)}.px .u h4{background:var(--used)}
+.px p{margin:0;padding:4px 8px;display:flex;justify-content:space-between;gap:4px}
+.px p b{font-size:16px}
+.buy{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.buy input{width:120px;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid #d8c8b0}
+.pl{font-weight:700}.pl.plus{color:#2c7a3d}.pl.minus{color:#c62828}
+.lk{display:flex;gap:14px;margin-top:8px;font-size:14px}
+.lk a{color:#1f3c6b}
+.lk button{margin-left:auto;background:none;border:0;color:#999;font-size:13px}
+.note{font-size:13px;color:#6b5a48;text-align:center;margin:20px 0}
+.err{background:#fde2e2;color:#8a1c1c;border-radius:8px;padding:10px;margin:10px 0;font-size:14px}
+dialog{border:0;border-radius:14px;padding:18px;width:min(92vw,440px)}
+dialog label{display:block;font-size:14px;margin-top:10px}
+dialog input,dialog select{width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid #ccc;margin-top:4px}
+dialog .row{display:flex;gap:8px;margin-top:16px}
+dialog .row button{flex:1;min-height:44px;border-radius:10px;border:0;font-weight:700}
+.pri{background:var(--or);color:var(--ink)}
+.tok{font-size:12px;color:#8a7a68;text-align:right}
+</style>
+</head>
+<body>
+<header>検索・仕入れ<button id="setBtn">設定</button></header>
+<main>
+  <form class="bar" id="f"><input id="q" inputmode="numeric" placeholder="JAN・ASIN・ISBNで検索" autocomplete="off"><button class="scan" type="button" id="scanBtn">スキャン</button></form>
+  <div class="tok" id="tok"></div>
+  <div id="out"></div>
+  <p class="note" id="empty">「スキャン」でバーコードを読むと、Amazonの価格・ランキング・手数料と利益が出ます。</p>
+</main>
+
+<div id="cam"><div class="msg" id="camMsg">バーコードを赤い線に合わせてください</div><video id="v" playsinline muted></video><div class="ln"></div>
+  <div class="ctl"><button id="camStop" style="background:#fff">閉じる</button><button id="camCont" style="background:var(--or)">連続: OFF</button></div></div>
+<input type="file" id="photo" accept="image/*" capture="environment" hidden>
+
+<dialog id="dlg"><form method="dialog" id="sf">
+  <b>設定</b>
+  <label>Keepa APIキー<input id="sKey" autocomplete="off" spellcheck="false"></label>
+  <label>納品・発送コスト（1個あたり円）<input id="sShip" type="number" inputmode="numeric"></label>
+  <label>販売の想定（利益計算に使う価格）<select id="sSell"><option value="cart">カート価格（無ければ最安値）</option><option value="low">新品最安値</option></select></label>
+  <label>経由サーバー（空欄でOK。Keepaに直接つながらない時だけ）<input id="sProxy" placeholder="https://..." autocomplete="off"></label>
+  <div class="row"><button value="cancel" type="button" id="sCancel">やめる</button><button class="pri" value="ok" type="submit">保存</button></div>
+</form></dialog>
+
+<script src="zxing.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>n==null||n<0?'—':'¥'+Math.round(n).toLocaleString('ja-JP');
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let cfg=ls.get('sedori.cfg',{key:'',ship:0,sell:'cart',proxy:''});
+let hist=ls.get('sedori.hist',[]);
+let cont=false;
+
+function openSet(){ $('#sKey').value=cfg.key;$('#sShip').value=cfg.ship;$('#sSell').value=cfg.sell;$('#sProxy').value=cfg.proxy;$('#dlg').showModal(); }
+$('#setBtn').onclick=openSet;
+$('#sCancel').onclick=()=>$('#dlg').close();
+$('#sf').onsubmit=()=>{cfg={key:$('#sKey').value.trim(),ship:+$('#sShip').value||0,sell:$('#sSell').value,proxy:$('#sProxy').value.trim()};ls.set('sedori.cfg',cfg);render();};
+
+// ---------- Keepa ----------
+async function keepa(code){
+  if(!cfg.key){openSet();throw new Error('Keepa APIキーを設定してください');}
+  const isAsin=/^[A-Z0-9]{10}$/i.test(code)&&!/^\d{10}$/.test(code)||/^B0/i.test(code);
+  const base=cfg.proxy?cfg.proxy.replace(/\/$/,''):'https://api.keepa.com';
+  const u=`${base}/product?key=${encodeURIComponent(cfg.key)}&domain=5&stats=90&${isAsin?'asin':'code'}=${encodeURIComponent(code)}`;
+  let r;
+  try{ r=await fetch(u); }catch(e){ throw new Error('Keepaにつながりません（電波か、ブラウザから直接つながらない設定の可能性）'); }
+  const j=await r.json().catch(()=>({}));
+  if(j.tokensLeft!=null) $('#tok').textContent=`Keepa残りトークン ${j.tokensLeft}`;
+  if(!r.ok||j.error) throw new Error('Keepaエラー: '+(j.error?.message||j.error?.type||r.status));
+  if(!j.products?.length) throw new Error('Amazonに該当商品がありません: '+code);
+  return j.products.map(p=>toItem(p,code));
+}
+function img(p){
+  if(Array.isArray(p.images)&&p.images[0]) return p.images[0].m||p.images[0].l;
+  return (p.imagesCSV||'').split(',')[0]||'';
+}
+function cur(s,i){const v=s?.current?.[i];return v==null||v<0?null:v}
+function toItem(p,code){
+  const s=p.stats||{};
+  const cart=s.buyBoxPrice>0?s.buyBoxPrice:null;
+  const it={
+    code, asin:p.asin, title:p.title||'(商品名なし)', image:img(p),
+    cat:(p.categoryTree||[])[0]?.name||'', rank:cur(s,3),
+    amazon:cur(s,0), newLow:cur(s,1), usedLow:cur(s,2), cart,
+    newCnt:cur(s,11), usedCnt:cur(s,12),
+    drops30:s.salesRankDrops30>=0?s.salesRankDrops30:null, drops90:s.salesRankDrops90>=0?s.salesRankDrops90:null,
+    fba:p.fbaFees?.pickAndPackFee>0?p.fbaFees.pickAndPackFee:null,
+    refPct:p.referralFeePercentage??p.referralFeePercent??null,
+    big:(p.packageWeight>9000)||(Math.max(p.packageLength||0,p.packageWidth||0,p.packageHeight||0)>450),
+    buy:'', at:Date.now()
+  };
+  return it;
+}
+function speed(d){ if(d==null) return 0; return Math.max(1,Math.min(10,Math.ceil(Math.log2(d+1)*1.6))); }
+function profit(it,price){
+  if(price==null) return null;
+  const ref=it.refPct!=null?it.refPct/100:0.10;
+  const fee=Math.round(price*ref);
+  const fba=it.fba||0;
+  return {sell:price, fee, fba, get:price-fee-fba-(cfg.ship||0)};
+}
+function sellNew(it){return cfg.sell==='low'?(it.newLow??it.cart):(it.cart??it.newLow)}
+
+// ---------- 画面 ----------
+function card(it,i){
+  const sp=speed(it.drops30);
+  const pn=profit(it,sellNew(it)), pu=profit(it,it.usedLow);
+  const buy=+it.buy||0;
+  const pl=(p)=>!p||!buy?'':(()=>{const g=p.get-buy;return `<span class="pl ${g>=0?'plus':'minus'}">${g>=0?'+':'-'}${yen(Math.abs(g))}（${Math.round(g/p.sell*100)}%）</span>`})();
+  return `<div class="item">
+  <div class="top">${it.image?`<img src="https://m.media-amazon.com/images/I/${esc(it.image)}" alt="">`:'<div></div>'}
+   <div>${it.big?'<span class="tag">大型</span> ':''}<div class="ttl">${esc(it.title)}</div>
+   <div class="meta">${it.cat?`<span class="cat">${esc(it.cat)}</span>`:''}<span>${it.rank?it.rank.toLocaleString()+'位':'ランクなし'}</span><span>新品(${it.newCnt??'?'})/中古(${it.usedCnt??'?'})</span>${it.amazon?'<span style="color:#c62828">Amazon本体あり</span>':''}</div></div></div>
+  <div class="spd"><b>${sp||'—'}</b><i>${Array.from({length:10},(_,k)=>`<span class="${k<sp?'f':''}" style="height:${6+k*1.6}px"></span>`).join('')}</i><span>販売スピード（30日で約${it.drops30??'?'}回／90日${it.drops90??'?'}回 売れた目安）</span></div>
+  <div class="px">
+   <div class="n"><h4><span>新品</span><span>${it.cart?'カート '+yen(it.cart):yen(it.newLow)}</span></h4>
+    <p><span>最安値</span><b>${yen(it.newLow)}</b></p>
+    <p><span>手残り</span><b>${pn?yen(pn.get):'—'}</b></p>${buy&&pn?`<p><span>利益</span>${pl(pn)}</p>`:''}</div>
+   <div class="u"><h4><span>中古</span><span>${yen(it.usedLow)}</span></h4>
+    <p><span>手数料計</span><b>${pu?yen(pu.fee+pu.fba):'—'}</b></p>
+    <p><span>手残り</span><b>${pu?yen(pu.get):'—'}</b></p>${buy&&pu?`<p><span>利益</span>${pl(pu)}</p>`:''}</div>
+  </div>
+  <div class="buy"><span>仕入れ値</span><input type="number" inputmode="numeric" data-i="${i}" value="${esc(it.buy)}" placeholder="円">
+   <span style="font-size:12px;color:#8a7a68">販売手数料${it.refPct!=null?it.refPct+'%':'10%(仮)'}・FBA手数料${it.fba?yen(it.fba):'不明'}${cfg.ship?'・送料'+yen(cfg.ship):''}</span></div>
+  <div class="lk"><a href="https://www.amazon.co.jp/dp/${esc(it.asin)}">Amazon</a><a href="https://keepa.com/#!product/5-${esc(it.asin)}">Keepa</a><a href="https://jp.mercari.com/search?keyword=${encodeURIComponent(it.code)}">メルカリ</a><button data-del="${i}">削除</button></div>
+ </div>`;
+}
+function render(){
+  $('#out').innerHTML=hist.map(card).join('');
+  $('#empty').style.display=hist.length?'none':'';
+}
+$('#out').addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;hist[i].buy=e.target.value;ls.set('sedori.hist',hist);clearTimeout(render.t);render.t=setTimeout(()=>{const pos=e.target.selectionStart;render();const el=document.querySelector(`[data-i="${i}"]`);el.focus();try{el.setSelectionRange(pos,pos)}catch{}},700);});
+$('#out').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;hist.splice(+i,1);ls.set('sedori.hist',hist);render();});
+
+async function look(code){
+  code=String(code).trim().replace(/[^0-9A-Za-z]/g,'');
+  if(!code) return;
+  const box=document.createElement('div');box.className='note';box.textContent='検索中… '+code;$('#out').prepend(box);$('#empty').style.display='none';
+  try{
+    const items=await keepa(code);
+    hist=[...items,...hist].slice(0,200);ls.set('sedori.hist',hist);render();
+    if(navigator.vibrate) navigator.vibrate(80);
+  }catch(e){box.className='err';box.textContent=e.message;}
+}
+$('#f').onsubmit=e=>{e.preventDefault();look($('#q').value);$('#q').value='';$('#q').blur();};
+
+// ---------- カメラ ----------
+let reader=null,last='',lastAt=0;
+async function startCam(){
+  if(!window.ZXing){$('#photo').click();return;}
+  if(!navigator.mediaDevices?.getUserMedia){$('#photo').click();return;}
+  const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+  reader=new ZXing.BrowserMultiFormatReader(hints,300);
+  $('#cam').classList.add('on');$('#camMsg').textContent='バーコードを赤い線に合わせてください';
+  try{
+    await reader.decodeFromConstraints({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}},$('#v'),(res)=>{
+      if(!res) return;
+      const t=res.getText();
+      if(t===last&&Date.now()-lastAt<3000) return;
+      last=t;lastAt=Date.now();
+      if(/^19[12]/.test(t)&&t.length===13) return; // 書籍の2段目バーコード（価格コード）は無視
+      $('#camMsg').textContent='読み取り: '+t;
+      look(t);
+      if(!cont) stopCam();
+    });
+  }catch(e){stopCam();$('#photo').click();}
+}
+function stopCam(){try{reader&&reader.reset()}catch{}reader=null;$('#cam').classList.remove('on');}
+$('#scanBtn').onclick=startCam;
+$('#camStop').onclick=stopCam;
+$('#camCont').onclick=()=>{cont=!cont;$('#camCont').textContent='連続: '+(cont?'ON':'OFF');};
+// 写真から読む（カメラが使えない時）
+$('#photo').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{const url=URL.createObjectURL(f);const r=new ZXing.BrowserMultiFormatReader();const res=await r.decodeFromImageUrl(url);URL.revokeObjectURL(url);look(res.getText());}
+  catch{const b=document.createElement('div');b.className='err';b.textContent='写真からバーコードを読めませんでした。もう少し近づけて撮るか、数字を入力してください。';$('#out').prepend(b);}
+};
+
+render();
+if(!cfg.key) openSet();
+}
+</script>
+</body>
+</html>
